@@ -1,0 +1,2 @@
+city,latitude,longitude,aqi,pm25,pm10,no2,so2,co,o3,cluster_id
+tiruppur,11.0973603,77.3228673,159,159.0,88.0,4.9,2.5,5.3,1.7,2

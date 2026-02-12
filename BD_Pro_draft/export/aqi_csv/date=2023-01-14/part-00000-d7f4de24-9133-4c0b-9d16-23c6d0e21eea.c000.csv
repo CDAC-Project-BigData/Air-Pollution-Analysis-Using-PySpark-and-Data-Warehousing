@@ -1,0 +1,2 @@
+city,latitude,longitude,aqi,pm25,pm10,no2,so2,co,o3,cluster_id
+darbhanga,26.15146,85.89342,192,192.0,170.0,1.6,10.1,4.8,21.6,2
