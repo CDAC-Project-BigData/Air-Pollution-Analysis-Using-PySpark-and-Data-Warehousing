@@ -1,5 +1,5 @@
 # =========================
-# SILVER LAYER – CLEAN & FLATTEN AQI DATA
+# SILVER LAYER – CLEAN, FLATTEN & DEDUP AQI DATA
 # =========================
 
 from pyspark.sql import SparkSession
@@ -17,7 +17,7 @@ spark = SparkSession.builder \
 spark.sparkContext.setLogLevel("WARN")
 
 # -------------------------
-# 2. Absolute Path (IMPORTANT for Airflow)
+# 2. Absolute Path
 # -------------------------
 BRONZE_PATH = "/home/sunbeam/Downloads/BD_Pro_draft/bronze/raw_aqi_data.json"
 SILVER_PATH = "/home/sunbeam/Downloads/BD_Pro_draft/silver/aqi_cleaned"
@@ -37,7 +37,7 @@ df_ok = df_raw.filter(col("response.status") == "ok")
 print("✅ Rows after status filter:", df_ok.count())
 
 # -------------------------
-# 4. Define AQI DATA SCHEMA (CRITICAL FIX)
+# 4. Define Explicit AQI Schema
 # -------------------------
 aqi_schema = StructType([
     StructField("aqi", LongType()),
@@ -59,7 +59,7 @@ aqi_schema = StructType([
 ])
 
 # -------------------------
-# 5. Parse response.data STRING → STRUCT
+# 5. Parse JSON String → Struct
 # -------------------------
 df_parsed = df_ok.withColumn(
     "aqi_data",
@@ -67,7 +67,7 @@ df_parsed = df_ok.withColumn(
 )
 
 # -------------------------
-# 6. Flatten AQI payload
+# 6. Flatten Nested Structure
 # -------------------------
 df_clean = df_parsed.select(
     col("city").alias("city"),
@@ -86,23 +86,34 @@ df_clean = df_parsed.select(
 )
 
 # -------------------------
-# 7. Data quality checks
+# 7. Data Quality Checks
 # -------------------------
 df_clean = df_clean.dropna(subset=["aqi", "pm25", "pm10"])
 
 # -------------------------
-# 8. Add date column
+# 8. Add Date Column
 # -------------------------
 df_clean = df_clean.withColumn("date", to_date(col("timestamp")))
 
 # -------------------------
-# 9. Write SILVER output
+# 9. Drop Duplicates (CRITICAL FIX)
+# -------------------------
+print("Rows before deduplication:", df_clean.count())
+
+df_clean = df_clean.dropDuplicates(
+    ["city", "station_name", "timestamp"]
+)
+
+print("Rows after deduplication:", df_clean.count())
+
+# -------------------------
+# 10. Write Silver Output
 # -------------------------
 df_clean.write.mode("overwrite").parquet(SILVER_PATH)
 
 print(f"✅ Silver layer written successfully to: {SILVER_PATH}")
 
 # -------------------------
-# 10. Sample output
+# 11. Sample Output
 # -------------------------
 df_clean.show(5, truncate=False)
